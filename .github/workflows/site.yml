@@ -1,0 +1,72 @@
+name: Mettre la page à jour
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 */6 * * *"   # toutes les 6 heures : nouveaux reels
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clé Instagram (renouvelée automatiquement, chiffrée)
+        id: token
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        run: |
+          T=""
+          if [ -n "$IG_TOKEN" ]; then
+            T="$IG_TOKEN"
+            if [ -f token.enc ]; then
+              D=$(openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:IG_TOKEN -in token.enc 2>/dev/null || true)
+              [ -n "$D" ] && T="$D"
+            fi
+            NEW=$(curl -s "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=$T" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)
+            if [ -n "$NEW" ] && [ "$NEW" != "$T" ]; then
+              T="$NEW"
+              printf %s "$T" | openssl enc -aes-256-cbc -pbkdf2 -a -A -salt -pass env:IG_TOKEN -out token.enc
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add token.enc && git commit -m "Renouvelle la clé Instagram (chiffrée)" && git push || true
+            fi
+          fi
+          echo "::add-mask::$T"
+          echo "t=$T" >> "$GITHUB_OUTPUT"
+
+      - name: Préparer le site
+        run: |
+          mkdir -p _site
+          cp -r index.html sisco.jpg films _site/
+          [ -f CNAME ] && cp CNAME _site/ || true
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+          python3 scripts/reels.py
+        env:
+          IG_TOKEN_CURRENT: ${{ steps.token.outputs.t }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

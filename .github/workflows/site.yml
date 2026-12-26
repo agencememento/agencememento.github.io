@@ -34,7 +34,16 @@ jobs:
               D=$(openssl enc -d -aes-256-cbc -pbkdf2 -a -A -pass env:IG_TOKEN -in token.enc 2>/dev/null || true)
               [ -n "$D" ] && T="$D"
             fi
-            NEW=$(curl -s "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=$T" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true)
+            NEW=""
+            case "$T" in
+              IG*) NEW=$(curl -s "https://graph.instagram.com/refresh_access_token?grant_type=ig_refresh_token&access_token=$T" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("access_token",""))' 2>/dev/null || true) ;;
+              *)   # Clé Facebook : on la remplace une fois par la clé de la page, qui n'expire pas
+                   NEW=$(curl -s "https://graph.facebook.com/v21.0/me/accounts?fields=access_token,instagram_business_account&access_token=$T" | python3 -c '
+import json,sys
+d=json.load(sys.stdin).get("data",[])
+p=[x for x in d if x.get("instagram_business_account")]
+print(p[0]["access_token"] if p else "")' 2>/dev/null || true) ;;
+            esac
             if [ -n "$NEW" ] && [ "$NEW" != "$T" ]; then
               T="$NEW"
               printf %s "$T" | openssl enc -aes-256-cbc -pbkdf2 -a -A -salt -pass env:IG_TOKEN -out token.enc

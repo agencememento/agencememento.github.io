@@ -18,10 +18,23 @@ if not token:
     print("Pas de clé Instagram : on garde les vidéos fixes.")
     write([]); sys.exit(0)
 
+FIELDS = "id,media_type,media_url,thumbnail_url,permalink,timestamp"
 try:
-    q = urllib.parse.urlencode({"fields": "id,media_type,media_url,thumbnail_url,permalink,timestamp",
-                                "limit": 30, "access_token": token})
-    data = get("https://graph.instagram.com/me/media?" + q).get("data", [])
+    if token.startswith("IG"):
+        # Clé "Instagram Login"
+        q = urllib.parse.urlencode({"fields": FIELDS, "limit": 30, "access_token": token})
+        data = get("https://graph.instagram.com/me/media?" + q).get("data", [])
+    else:
+        # Clé "Facebook Login" (page Facebook reliée au compte Instagram)
+        G = "https://graph.facebook.com/v21.0/"
+        me = get(G + "me?" + urllib.parse.urlencode({"fields": "instagram_business_account", "access_token": token}))
+        ig = (me.get("instagram_business_account") or {}).get("id")
+        if not ig:
+            pages = get(G + "me/accounts?" + urllib.parse.urlencode(
+                {"fields": "instagram_business_account", "access_token": token})).get("data", [])
+            ig = next((p["instagram_business_account"]["id"] for p in pages if p.get("instagram_business_account")), None)
+        q = urllib.parse.urlencode({"fields": FIELDS, "limit": 30, "access_token": token})
+        data = get(G + f"{ig}/media?" + q).get("data", []) if ig else []
 except Exception as e:
     print("Instagram ne répond pas :", type(e).__name__); write([]); sys.exit(0)
 

@@ -30,7 +30,11 @@ body{margin:0;color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;backgr
 main{max-width:460px;margin:0 auto;padding:56px 20px 40px;min-height:100%;display:flex;flex-direction:column;align-items:center;text-align:center}
 .pic{width:132px;height:132px;border-radius:50%;padding:3px;background:linear-gradient(140deg,var(--gold),#ffffff30 50%,var(--gold));box-shadow:0 18px 50px #0008;animation:rise .8s ease both}
 .pic img,.pic span{width:100%;height:100%;border-radius:50%;object-fit:cover;display:grid;place-items:center;background:var(--c2);font:italic 400 56px/1 "Instrument Serif",serif;color:var(--gold)}
-h1{font:400 64px/1 "Instrument Serif",serif;margin:22px 0 4px;letter-spacing:.01em;animation:rise .8s .1s ease both}
+h1{font:400 min(64px,13vw)/1 "Instrument Serif",serif;margin:22px 0 4px;letter-spacing:.01em;animation:rise .8s .1s ease both;
+  position:relative;height:1.1em;width:100%;overflow:hidden}
+h1 span{position:absolute;inset:0;white-space:nowrap;transition:transform .9s cubic-bezier(.65,0,.35,1),opacity .9s,filter .9s}
+h1 span.out{transform:translateY(60%);opacity:0;filter:blur(8px)}
+h1 span.in{transform:translateY(-60%);opacity:0;filter:blur(8px);transition:none}
 .tag{font:italic 400 26px/1.2 "Instrument Serif",serif;color:var(--gold);margin:0;padding:0 .12em;animation:rise .8s .18s ease both,shine 10s 2s ease-in-out infinite;
   background:linear-gradient(105deg,var(--gold) 0 40%,#fff 48%,#ffffffee 50%,#fff 52%,var(--gold) 60% 100%) 150% 0/250% 100% no-repeat;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
 @keyframes shine{0%,82%{background-position:150% 0}100%{background-position:-50% 0}}
@@ -68,7 +72,7 @@ footer a{color:inherit}
 <div class="grain"></div>
 <main>
   <div class="pic"><img src="sisco.jpg" alt="Sisco" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'S'}))"></div>
-  <h1>Sisco</h1>
+  <h1 aria-label="Sisco · Agence Memento"><span>Sisco</span><span class="in">Agence Memento</span></h1>
   <p class="tag">Créateur de souvenirs</p>
   <p class="sub">Vidéo &amp; photo · Genève · Suisse</p>
   <div class="films"><div class="track" id="track"></div></div>
@@ -101,6 +105,8 @@ footer a{color:inherit}
   // ===== Vidéos verticales qui défilent (comme sur agencememento.com) =====
   const base = "films/";
   const films = [
+    ["film9.mp4","https://agencememento.com/mariage"],
+    ["film10.mp4","https://agencememento.com/mariage"],
     ["film1.mp4","https://agencememento.com/realisations/mariage-civil-geneve-photo-video"],
     ["film2.mp4","https://agencememento.com/realisations/v/dubai-burj-khalifa"],
     ["film3.mp4","https://agencememento.com/realisations/evenementiel-dubai-watch-week"],
@@ -136,6 +142,14 @@ footer a{color:inherit}
     document.getElementById('track').innerHTML = list.concat(list).map(igCard).join('');
     playAll(); fallback();
   }).catch(() => {});
+  // Nom qui alterne : Sisco <-> Agence Memento, toutes les 5 s
+  const words = document.querySelectorAll('h1 span'); let cur = 0;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) setInterval(() => {
+    const a = words[cur], b = words[cur = (cur + 1) % words.length];
+    b.classList.add('in'); b.offsetWidth; b.classList.remove('in');
+    a.classList.add('out');
+    setTimeout(() => { a.classList.remove('out'); a.classList.add('in'); }, 950);
+  }, 5000);
   document.getElementById('y').textContent = new Date().getFullYear();
 }
 </script>
